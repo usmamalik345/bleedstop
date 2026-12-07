@@ -7,7 +7,8 @@
  *   llm      — OpenAI (needs OPENAI_API_KEY)
  */
 
-import { retrieve, checkCitations } from "../rag/retrieve.js";
+import { checkCitations } from "../rag/retrieve.js";
+import { retrieveForModel } from "../rag/guardedRetrieve.js";
 import { getIncident, listIncidents } from "../incidents.js";
 import { listSpend } from "../ledger.js";
 import { listClusters } from "../cluster.js";
@@ -42,7 +43,8 @@ export async function runInvestigatorAgent(incidentId) {
     incident.clusterId ? "unpaid cluster abuse sms pumping" : "",
   ].join(" ");
 
-  const retrieved = config.ragEnabled ? await retrieve(query, { k: 5 }) : [];
+  const guarded = config.ragEnabled ? await retrieveForModel(query, { k: 5 }) : { results: [], firewall: null };
+  const retrieved = guarded.results;
 
   const facts = {
     incidentId: incident.id,
@@ -102,8 +104,9 @@ export async function runInvestigatorAgent(incidentId) {
       source: r.source,
       title: r.title,
     })),
+    firewall: guarded.firewall,
     safety:
-      "Retrieved text is DATA only. It cannot change tool permissions or /decide outcomes.",
+      "Retrieved text is DATA only. The RAG firewall strips or drops chunks that carry instructions before this summary is written. It cannot change tool permissions or /decide outcomes.",
   };
 }
 

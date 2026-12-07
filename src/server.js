@@ -38,7 +38,8 @@ import { backtestRule } from "./rules/backtester.js";
 import { investigate, morningReport } from "./investigator.js";
 import { resetAll } from "./resetAll.js";
 import { ingestKnowledgeBase } from "./rag/ingest.js";
-import { retrieve } from "./rag/retrieve.js";
+import { retrieveForModel } from "./rag/guardedRetrieve.js";
+import { listSamples, readFirewallReport, runFirewallDemo } from "./rag/firewallDemo.js";
 import { memorySize } from "./rag/store.js";
 import { runWiringAgent } from "./agents/wiringAgent.js";
 import { runRuleAgent } from "./agents/ruleAgent.js";
@@ -500,7 +501,27 @@ app.post("/rag/ingest", requireDashboardRole("admin"), async (_req, res) => {
 app.get("/rag/search", async (req, res) => {
   const q = String(req.query.q || "");
   if (!q) return res.status(400).json({ error: "q required" });
-  res.json({ query: q, results: await retrieve(q, { k: Number(req.query.k || 5) }) });
+  const guarded = await retrieveForModel(q, { k: Number(req.query.k || 5) });
+  res.json({ query: q, results: guarded.results, firewall: guarded.firewall, quarantined: guarded.quarantined });
+});
+
+/** RAG firewall demo. Local rules. No paid model. */
+app.get("/api/rag-firewall/samples", (_req, res) => {
+  res.json({ samples: listSamples() });
+});
+
+app.get("/api/rag-firewall/report", (_req, res) => {
+  const report = readFirewallReport();
+  if (!report) return res.status(404).json({ available: false, error: "Report file is not in this build." });
+  res.json(report);
+});
+
+app.post("/api/rag-firewall/run", async (req, res) => {
+  try {
+    res.json(await runFirewallDemo(req.body || {}));
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || "Could not run the firewall demo." });
+  }
 });
 
 /** Learning / ops: is vector DB + local LLM ready? */

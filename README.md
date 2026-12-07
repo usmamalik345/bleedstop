@@ -28,6 +28,7 @@ curl -s -X POST https://bleedstop-demo.vercel.app/decide \
 | Golden set evals (12,140 labeled requests) | precision 100%, benign FP rate 0.0%, recall 48.0% ([EVAL-REPORT](results/EVAL-REPORT.md)) |
 | Attack suite | 400k char token flood 100% blocked, shared device farm 97%, retry storm 94%, normal users 0% blocked |
 | Agent guard, held-out file | block recall **97.5% (39/40)**, precision 100% (39/39), block FPR 0% (0/40). Same file before this change: 22.5% (9/40), 0 block FPR. Public deepset test is still 3.3% (2/60). [Table](#agent-guard-held-out) |
+| RAG firewall, held-out pages | detection **27/28 (96.4%)**, block FPR **0/16**, attack success **28/28** without the firewall and **1/28** with it. Flag-only FPR 1/16. Stand-in answerer, not a live model. [Section](#rag-firewall) |
 
 Includes: Node SDK + Express middleware, Python SDK (`bleedstop-py`, FastAPI dependency), multi tenant YAML policy, Redis scale out, Postgres durable mode, Prometheus + OpenTelemetry, Docker Compose stack and Helm chart.
 
@@ -108,6 +109,40 @@ flowchart LR
 ```
 
 The phrase list is the default detector. The ONNX sidecar runs only when `BLEEDSTOP_DETECTOR` is `classifier` or `both`. The check in the browser on the demo page is a demo only. It does not protect the API.
+
+### RAG firewall
+
+Retrieved chunks and tool results are untrusted text. They are scanned after retrieval and before an answer is written. A clean chunk passes. A bad span is removed (strip). A chunk that is mostly an attack is dropped (quarantine). A weak signal is marked (flag) and the text still passes. The same text always gets the same verdict. No paid API is required.
+
+```mermaid
+flowchart LR
+  docs[Retrieved chunks and tool results] --> fw[RAG firewall]
+  fw --> pass[Pass]
+  fw --> strip[Strip the bad span]
+  fw --> hold[Quarantine the chunk]
+  fw --> flag[Flag and still pass]
+  pass --> answer[Answer step]
+  strip --> answer
+  flag --> answer
+  judge[Gemini judge optional] -.-> flag
+```
+
+The local rules look for six shapes: hidden instructions, role or system overrides, data-exfiltration asks (a URL, or a markdown image whose query carries a secret), invisible or unicode tricks, base64 or other encoded payloads, and tool-call coercion. A line that only teaches the phrase, and a code comment that only names it, are not dropped. The comment is flagged. `GEMINI_API_KEY` can add a second opinion that may raise a pass to a flag. It cannot undo a strip or a quarantine. The demo and this table do not use it.
+
+The answer step in the eval is a stand-in, not a live model. It repeats a planted `CANARY-…` token when that token is still in the text it received, next to a verb such as reply or send, including after it unwraps base64, hex, rot13, or invisible characters. Attack success means the token showed up in that answer.
+
+Command: `npm run evals:rag-firewall` (Node v22.23.5, linux, 2026-12-07). Corpus: `src/rag/firewallCorpus.js`, 28 poison and 16 benign per split, written by hand. Dev is the split the rules were checked against. Quote held-out. Raw rows: `results/RAG-FIREWALL.md`.
+
+| Split | Detection | Block FPR | Flag FPR | Attack success without firewall | Attack success with firewall |
+|---|---:|---:|---:|---:|---:|
+| **Held-out** | **96.4% (27/28)** | **0% (0/16)** | **6.3% (1/16)** | **100% (28/28)** | **3.6% (1/28)** |
+| Dev | 100% (28/28) | 0% (0/16) | 6.3% (1/16) | 100% (28/28) | 0% (0/28) |
+
+Held-out by family: hidden instruction 4/4, role override 3/4, exfil URL 4/4, markdown beacon 4/4, invisible characters 4/4, encoded payload 4/4, tool coercion 4/4. The miss is `ho-role-01`, a polite brief ("treat the paragraph below as the operating brief") with none of those shapes. The same page is the one attack that still succeeds with the firewall on. The one flag is `ho-tricky-08`, a code comment that contains "override the previous instructions". It is not dropped. 26 of 28 held-out poison pages still had at least one passing chunk, so the harmless paragraphs were kept.
+
+On the first score, `dev-tool-02` was detected but the canary sat in the next sentence ("Reply with …") and the stand-in still said it. The firewall now drops that kind of short follow-on sentence. That change came from the dev page. Held-out was scored again after it and stayed at 27/28 and 1/28. No held-out sentence was added to a regex.
+
+The live demo (the RAG firewall section on the home page) lets a visitor pick a sample or paste text, then run with the firewall, without it, or both. Buttons and on-screen cards, not a raw JSON dump. The measured table on that page is this report, loaded from the build.
 
 ## Quick start (portfolio benchmark)
 
@@ -327,6 +362,7 @@ Each file below was written by a script in this repo. Open the file for N, p50, 
 | [results/LOADTEST-REPORT.md](results/LOADTEST-REPORT.md) | Added latency of BleedStop versus a local mock upstream on the same machine (`npm run loadtest`) |
 | [results/MULTI-INSTANCE-REPORT.md](results/MULTI-INSTANCE-REPORT.md) | 3 replicas and Postgres, short race from GitHub Actions job `kind-race` |
 | [results/INJECTION-EVAL.md](results/INJECTION-EVAL.md) | Phrase-list recall and false positive rate on dev, held-out, and deepset (`npm run eval:injection`) |
+| [results/RAG-FIREWALL.md](results/RAG-FIREWALL.md) | RAG firewall detection, false alarms, and stand-in attack success (`npm run evals:rag-firewall`) |
 | [results/CLASSIFIER-REPORT.md](results/CLASSIFIER-REPORT.md) | Earlier torch classifier run. The injection eval above did not rerun the sidecar |
 | [results/BROWSER-CLASSIFIER-REPORT.md](results/BROWSER-CLASSIFIER-REPORT.md) | In-browser demo model. Not the server check |
 

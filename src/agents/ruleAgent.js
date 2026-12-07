@@ -3,7 +3,7 @@
  * Proposes rules from RAG playbooks + backtests them. Never auto-enforces.
  */
 
-import { retrieve } from "../rag/retrieve.js";
+import { retrieveForModel } from "../rag/guardedRetrieve.js";
 import { addProposal } from "../rules/store.js";
 import { backtestRule } from "../rules/backtester.js";
 import { listIncidents } from "../incidents.js";
@@ -16,10 +16,11 @@ export async function runRuleAgent(incidentId) {
     return { agent: "rule", proposals: [], note: "No incident to learn from." };
   }
 
-  const retrieved = await retrieve(
+  const guarded = await retrieveForModel(
     `${incident.type} countermeasure playbook rule SMS OTP leaked key`,
     { k: 4 }
   );
+  const retrieved = guarded.results;
 
   const proposals = [];
 

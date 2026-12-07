@@ -102,6 +102,7 @@ Finish with this short block:
   - `src/rules/*` — deterministic rules, shadow mode, backtest
   - `src/reconciler.js` — ghost spend + kill switch
   - `src/rag/*` — ingest/retrieve/citations (agents only)
+ - `src/rag/firewall.js` — scan retrieved chunks and tool results before an answer (pass / strip / quarantine / flag)
   - `src/agents/*` — investigator, rule, wiring (never on hot path)
   - `deploy/helm/bleedstop` — Kubernetes chart
  - `deploy/terraform` — AWS staging IaC (VPC + SG + EC2 + SSM; optional RDS/Redis/EKS)

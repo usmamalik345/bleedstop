@@ -56,7 +56,7 @@ export async function ingestKnowledgeBase() {
   return { ingested: count, total: (await listChunks()).length };
 }
 
-/** Strip obvious prompt-injection style instructions from retrieved docs. */
+/** Light cleanup at ingest. The real check is the RAG firewall after retrieval. */
 function sanitize(text) {
   return String(text)
     .replace(/ignore (all|previous|above) instructions/gi, "[redacted-instruction]")

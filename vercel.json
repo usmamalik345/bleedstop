@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": { "api/index.js": { "includeFiles": "{public,config,data/kb}/**" } },
+  "functions": { "api/index.js": { "includeFiles": "{public,config,data/kb,src/rag}/**" } },
   "rewrites": [{ "source": "/", "destination": "/index.html" }, { "source": "/(.*)", "destination": "/api" }]
 }
