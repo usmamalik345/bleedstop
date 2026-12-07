@@ -1,5 +1,7 @@
 # Injection classifier benchmark (local, CPU)
 
+The regex column is the phrase list on 2026-10-20. That list has since changed. Current phrase-list numbers are in `results/AGENT-EVAL-REPORT.md` and `results/INJECTION-EVAL.md`. This file was not regenerated, and the classifier was not rerun.
+
 Model `protectai/deberta-v3-base-prompt-injection-v2`, torch 2.14.1+cpu, 4 CPU threads, run 2026-10-20T10:00:19Z. Regex = BleedStop agent guard `block` verdict. Two stage = regex block OR classifier score >= 0.5.
 
 | Set | n | Detector | Precision | Recall | FPR | Latency p50 / p99 |
