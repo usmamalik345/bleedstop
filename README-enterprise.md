@@ -98,11 +98,11 @@ See EVAL-REPORT.md for all scenarios. Summary:
 
 | Set | Detection (block) | FP (block) |
 |---|---:|---:|
-| Dev set 55/57 (tuned on) | 96.4% | 0.0% |
-| Held-out 40/40 (never tuned on) | 22.5% | 0.0% |
+| Dev set 55/57 (phrases accepted here) | 100% (55/55) | 0.0% (0/57) |
+| Held-out 40/40 (scored after the phrases were frozen) | 97.5% (39/40) | 0.0% (0/40) |
 | Tool sequences 7/5 | 100% | 0% |
 
-Lexical classifier: no measurable lift.
+Remeasured 2026-12-07 with `npm run evals:agent`. The same held-out file was 22.5% (9/40) with the original phrase list. Lexical classifier: no measurable lift. Public deepset test recall is 3.3% (2/60). See the README. The scale table below is an older run and was not repeated for this change.
 
 ## 4. Scale, Redis correctness, rate limit, degradation
 

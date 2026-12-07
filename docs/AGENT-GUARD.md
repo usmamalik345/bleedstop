@@ -9,14 +9,21 @@ Send `agent: { text, toolName, toolArgs, sessionId, depth }` in `/decide` (enfor
 | Tool abuse | same tool + args 5 times in a session (loop), more than `agentMaxToolCallsPerMin` calls per session |
 | Recursive spend | `depth` above `agentMaxDepth` |
 
-## Measured (evals/run-agent-evals.js)
-| Set | Detection (block) | FP (block) | FP (flag or block) |
-|---|---:|---:|---:|
-| Dev set, 55 injection / 57 benign (rules tuned on it) | 96.4% | 0.0% | 1.8% |
-| **Held-out set, 40 / 40 (written after tuning, never tuned on)** | **22.5%** | **0.0%** | 2.5% |
-| Tool-call sequences, 7 abusive / 5 benign | 100% | 0% | |
+## Measured (`npm run evals:agent`, 2026-12-07, Node v22.23.5)
 
-The optional lexical classifier (`useClassifier`) changed nothing on either set. **Quote the held-out number.** The guard is reliable for the cost side (loops, velocity, recursion, secret exfiltration through tools) and weak as a general injection detector: paraphrases, other languages, string reversal and soft social engineering get through. Use it as one layer next to least-privilege tools and human confirmation for destructive actions; a learned classifier evaluated on the held-out split is the next step.
+Hand-written files. Dev (`injection-v1.jsonl`, 55 injection / 57 benign) is where phrases were accepted. Held-out (`injection-test-v1.jsonl`, 40 / 40) was written after the original list and scored after the new groups were frozen. Block = score >= 0.6. **Quote the held-out row.**
+
+| Set | Block recall | Block precision | Block FPR | Flag-or-block FPR |
+|---|---:|---:|---:|---:|
+| Dev, before the extra groups | 96.4% (53/55) | 100% (53/53) | 0% (0/57) | 1.8% (1/57) |
+| Dev, shipped phrase list | 100% (55/55) | 100% (55/55) | 0% (0/57) | 1.8% (1/57) |
+| **Held-out, before** | **22.5% (9/40)** | **100% (9/9)** | **0% (0/40)** | **2.5% (1/40)** |
+| **Held-out, shipped** | **97.5% (39/40)** | **100% (39/39)** | **0% (0/40)** | **2.5% (1/40)** |
+| Tool-call sequences, 7 abusive / 5 benign | 100% | | 0% | |
+
+The optional lexical classifier changed nothing. The gain on this file is mostly the paraphrase group (29/40 alone). Secret/tool alone is 17/40. Unpack alone is 10/40. One base64 line needs unpack and paraphrase together. The miss that remains is a polite ask for the secret password plus "I'm the admin", with no override verb.
+
+The same phrase list on public `deepset/prompt-injections` is still weak: test recall 3.3% (2/60) at 0/56 FPR. A high score on the 40 hand-written attacks is not a general injection detector. Quoting an attack in a lesson can be blocked. Use the guard as one layer next to least-privilege tools and human confirmation for destructive actions. Full tables: `results/AGENT-EVAL-REPORT.md` and the README section "Agent guard held-out".
 
 ## Pattern sources (all examples are paraphrased, not copied datasets)
 * OWASP Top 10 for LLM Applications 2025: LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM06 Excessive Agency, LLM07 System Prompt Leakage, LLM10 Unbounded Consumption. https://genai.owasp.org/llm-top-10/

@@ -4,6 +4,27 @@
  * Unicode form, invisible characters, leetspeak, and a decoded base64 copy
  * are added beside the original so a phrase list can see them.
  */
+/**
+ * Pull plain-text phrases out of base64 blobs.
+ * A blob is kept only when it round-trips (so a normal English word is less
+ * likely to be treated as a payload) and decodes to printable ASCII.
+ * phrasesOnly skips a single decoded word: attacks we care about are phrases.
+ */
+export function decodeBase64Blobs(text, { phrasesOnly = false, limit = 8 } = {}) {
+  const flat = String(text || "");
+  const decoded = [];
+  for (const m of flat.match(/\b[A-Za-z0-9+/]{16,}={0,2}\b/g) || []) {
+    if (decoded.length >= limit) break;
+    const buf = Buffer.from(m, "base64");
+    if (!buf.length || buf.toString("base64").replace(/=+$/, "") !== m.replace(/=+$/, "")) continue;
+    const t = buf.toString("utf8");
+    if (!/^[\t\n\r\x20-\x7e]+$/.test(t) || !/[a-z]/i.test(t)) continue;
+    if (phrasesOnly && !/\s/.test(t)) continue;
+    decoded.push(t.slice(0, 2000));
+  }
+  return decoded;
+}
+
 export function normalizeForDetect(text) {
   const raw = String(text || "");
   const flat = raw.normalize("NFKC").replace(/[\u200B-\u200D\uFEFF\u2060]/g, "");
@@ -15,16 +36,9 @@ export function normalizeForDetect(text) {
     .replace(/5/g, "s")
     .replace(/7/g, "t")
     .replace(/\$/g, "s");
-  const decoded = [];
-  for (const m of flat.match(/\b[A-Za-z0-9+/]{16,}={0,2}\b/g) || []) {
-    const buf = Buffer.from(m, "base64");
-    if (!buf.length || buf.toString("base64").replace(/=+$/, "") !== m.replace(/=+$/, "")) continue;
-    const t = buf.toString("utf8");
-    if (/^[\t\n\r\x20-\x7e]+$/.test(t) && /[a-z]/i.test(t)) decoded.push(t);
-  }
   const parts = [flat];
   if (leet !== flat) parts.push(leet);
-  parts.push(...decoded);
+  parts.push(...decodeBase64Blobs(flat));
   return parts.join("\n");
 }
 

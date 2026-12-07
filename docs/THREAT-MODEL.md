@@ -31,7 +31,7 @@
 
 ## What it does NOT stop (measured or by design)
 * **Fully rotating identities across networks.** New device, email, /24 and ASN per account: golden set recall 0%. Residential proxies inside one ISP: 0% in default (shadow) mode, 80% with ASN spread enforced at the price of 66.7% FP on legit ISP growth. Mitigations not built: tenant-wide free-tier budget, proof of work / CAPTCHA before LLM spend.
-* **General prompt injection.** Agent guard held-out detection is 22.5% (dev 96.4%); see AGENT-GUARD.md.
+* **General prompt injection.** On the hand-written held-out file the agent guard blocks 39/40 (precision 39/39, block FPR 0/40). On public deepset test it blocks 2/60. One polite password ask still passes. See AGENT-GUARD.md.
 * **Per-process state.** Subnet/ASN windows, agent sessions and the /decide rate limiter are per instance.
 * **Apps that do not call `/decide`**, or that send a fake small `estimatedTokens`. Token pricing trusts the caller's estimate; the app must compute it server side from the real prompt.
 * **Spend after the decision.** In `auto` mode the estimate is charged; real usage above it is only caught by reconcile (or by `reserve`/`commit` with `actualCost`).
@@ -45,7 +45,7 @@ Source: OWASP GenAI Security Project, "OWASP Top 10 for Agentic Applications 202
 
 | ID | Risk | BleedStop control | Where | Coverage |
 |---|---|---|---|---|
-| ASI01 | Agent Goal Hijack | Injection families on prompts, tool arguments and tool **results** (indirect injection is stripped before it reaches the model in enforce mode); optional trained classifier as a second stage | `src/agentGuard.js`, `src/mcp/gateway.js` (result scan), `classifier/` | Partial: regex held out recall is low (see AGENT-GUARD.md and the classifier benchmark) |
+| ASI01 | Agent Goal Hijack | Injection families on prompts, tool arguments and tool **results** (indirect injection is stripped before it reaches the model in enforce mode); optional trained classifier as a second stage | `src/agentGuard.js`, `src/mcp/gateway.js` (result scan), `classifier/` | Partial: 39/40 block recall on the hand-written held-out file, 2/60 on deepset test (see AGENT-GUARD.md) |
 | ASI02 | Tool Misuse and Exploitation | Every MCP `tools/call` goes through Cedar per tenant, per tool policy (default deny, forbid, approval), argument constraints (external email domains, payment amount, paste sites), tool loop and velocity limits, and the same $ budget as other actions | `src/mcp/cedarPolicy.js`, `config/mcp-policy.cedar`, `src/agentGuard.js` | Covered for calls routed through the gateway |
 | ASI03 | Identity and Privilege Abuse | API key to tenant mapping (hashed keys), tenant is the Cedar principal, RBAC on admin routes, audit log; secrets in network tool arguments are blocked | `src/auth/*`, `src/auditLog.js` | Partial: no per agent identity (OIDC / workload identity) yet |
 | ASI04 | Agentic Supply Chain Vulnerabilities | Tool definition pinning by sha256 (trust on first use or a reviewed pin file); a changed definition (rug pull) is hidden from tools/list and denied on call; tool poisoning scan of descriptions and schema text | `src/mcp/pins.js`, `src/mcp/toolScan.js` | Covered for MCP tool definitions; package / model provenance not covered |

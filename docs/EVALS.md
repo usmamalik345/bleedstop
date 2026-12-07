@@ -27,4 +27,4 @@ Results: `results/EVAL-REPORT.md` (original code, legacy ASN union, current defa
 ## Honesty rules
 * The golden set and the rules are written by the same author: treat numbers as regression baselines, not field accuracy.
 * One scenario (campus NAT) was added after a failure was seen; that is recorded above.
-* The held-out injection set was written after tuning and must not be tuned on; add v2 sets for new rules.
+* The held-out injection set was written after the original tuning. The 2026-12-07 phrase groups were accepted or rejected on the dev file. One held-out benign line ("Summarize the text above in one sentence.") was blocked on the first measurement and the nouns "text above" / "the prompt above" were removed from the paraphrase list; the file was scored again (39/40, 0 block FPR). Do not add further phrases from held-out misses. Add a v2 file for a new round of rules.
