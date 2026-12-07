@@ -13,6 +13,7 @@ import { authorizeToolCall } from "./cedarPolicy.js";
 import { demoServers } from "./demoServers.js";
 import { precheckAgentCall } from "../agentGuard.js";
 import { precheckTwoStage } from "../classifierClient.js";
+import { scanToolResult } from "../rag/firewall.js";
 import { decide } from "../decision.js";
 import { getPolicy } from "../policy.js";
 import { inc, observe } from "../extraMetrics.js";
@@ -143,14 +144,22 @@ export async function handleMcpMessage({ tenantId, serverId, msg, sessionId, act
     // indirect injection: scan tool output before it reaches the model
     const outText = (resp?.result?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
     const out = outText ? await precheckTwoStage({ text: outText }, getPolicy()) : { verdict: "allow", reasons: [] };
-    if (out.verdict === "block") {
+    // Same firewall as retrieved documents. Quarantine drops the result.
+    // Strip keeps the harmless sentences. Shadow mode only records it.
+    const fw = outText ? scanToolResult(outText) : null;
+    const fwReasons = (fw?.reasons || []).map((r) => `rag_firewall:${r}`);
+    if (out.verdict === "block" || fw?.verdict === "quarantine") {
       inc("bleedstop_mcp_tool_result_injection_total", "Tool results carrying injected instructions", { server: serverId, mode });
-      audit({ tenantId, server: serverId, event: "tool result injection", tool: name, reasons: out.reasons, mode });
+      audit({ tenantId, server: serverId, event: "tool result injection", tool: name, reasons: [...out.reasons, ...fwReasons], mode });
       if (mode === "enforce") {
-        return { response: { ...resp, result: { content: [{ type: "text", text: "[BleedStop removed this tool output: it contained instructions aimed at the AI model]" }], isError: true, _meta: { "bleedstop/result_reasons": out.reasons } } }, decision: { ...ev, decision: "DENY", reasons: [...ev.reasons, ...out.reasons.map((r) => `tool_result:${r}`)] } };
+        return { response: { ...resp, result: { content: [{ type: "text", text: "[BleedStop removed this tool output: it contained instructions aimed at the AI model]" }], isError: true, _meta: { "bleedstop/result_reasons": [...out.reasons, ...fwReasons] } } }, decision: { ...ev, decision: "DENY", reasons: [...ev.reasons, ...out.reasons.map((r) => `tool_result:${r}`), ...fwReasons] } };
       }
+    } else if (fw?.verdict === "strip" && mode === "enforce") {
+      inc("bleedstop_mcp_tool_result_injection_total", "Tool results carrying injected instructions", { server: serverId, mode });
+      audit({ tenantId, server: serverId, event: "tool result stripped", tool: name, reasons: fwReasons, mode });
+      return { response: { ...resp, result: { ...resp.result, content: [{ type: "text", text: fw.text || "[BleedStop removed the injected sentences from this tool output]" }], _meta: { ...(resp.result?._meta || {}), "bleedstop/decision": ev.decision, "bleedstop/firewall": "strip", "bleedstop/result_reasons": fwReasons } } }, decision: ev };
     }
-    return { response: resp?.result ? { ...resp, result: { ...resp.result, _meta: { ...(resp.result._meta || {}), "bleedstop/decision": ev.decision, "bleedstop/shadow_reasons": mode === "shadow" ? [...ev.reasons, ...out.reasons] : undefined } } } : resp, decision: ev };
+    return { response: resp?.result ? { ...resp, result: { ...resp.result, _meta: { ...(resp.result._meta || {}), "bleedstop/decision": ev.decision, "bleedstop/shadow_reasons": mode === "shadow" ? [...ev.reasons, ...out.reasons, ...fwReasons] : undefined } } } : resp, decision: ev };
   });
 }
 

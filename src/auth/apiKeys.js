@@ -148,7 +148,7 @@ function blockReadScope(req, res) {
   if (req.apiKeyScope !== "read") return false;
   const isGet = req.method === "GET" || req.method === "HEAD";
   const p = req.path || "";
-  const product = p === "/decide" || p === "/agent/precheck" || p.startsWith("/v1/") || p.startsWith("/mcp");
+  const product = p === "/decide" || p === "/agent/precheck" || p.startsWith("/v1/") || p.startsWith("/mcp") || p === "/api/rag-firewall/run";
   if (isGet || product) return false;
   res.status(403).json({ error: "read scope cannot change admin state", code: "BLEEDSTOP_SCOPE" });
   return true;

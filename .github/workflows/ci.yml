@@ -59,6 +59,8 @@ jobs:
         run: node evals/run-evals.js --label ci --out eval-results.json --md EVAL-REPORT.md --gate
       - name: Agent guard evals (dev + held-out gate)
         run: node evals/run-agent-evals.js --out agent-evals.json --md AGENT-EVAL-REPORT.md --gate
+      - name: RAG firewall eval (fresh score must match the committed report)
+        run: node evals/run-rag-firewall.js --check
       - name: MCP gateway evals (poisoning scan + rug pull gate)
         run: node evals/run-mcp-evals.js --out mcp-evals.json --gate
       - uses: actions/upload-artifact@v4

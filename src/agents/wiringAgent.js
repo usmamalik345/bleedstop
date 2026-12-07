@@ -4,7 +4,7 @@
  * It NEVER merges code — humans do.
  */
 
-import { retrieve } from "../rag/retrieve.js";
+import { retrieveForModel } from "../rag/guardedRetrieve.js";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -12,10 +12,11 @@ import { fileURLToPath } from "url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export async function runWiringAgent() {
-  const retrieved = await retrieve(
+  const guarded = await retrieveForModel(
     "server-side key wiring edge function never expose browser API key",
     { k: 3 }
   );
+  const retrieved = guarded.results;
 
   const victimPath = path.join(__dirname, "..", "..", "victim", "resume-glow.js");
   let victimSnippet = "";

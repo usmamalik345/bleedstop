@@ -77,6 +77,28 @@ pre{margin:0;background:#0d1218;border:1px solid var(--line);border-radius:10px;
 .right{display:grid;gap:20px;align-content:start}
 .prog{font-size:12.5px;color:var(--mute)}
 .sess{font-size:12px;color:var(--mute);margin-top:10px;word-break:break-all}
+.rag-layout{display:grid;grid-template-columns:340px 1fr;gap:16px;margin-top:12px}
+@media(max-width:900px){.rag-layout{grid-template-columns:1fr}}
+textarea{font:inherit;background:#0d1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:110px;width:100%;resize:vertical}
+.rag-actions{display:flex;flex-wrap:wrap;gap:8px}
+.rag-actions button{text-align:center;flex:1}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+.step{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:#0d1218}
+.step h3{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.chunk{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px;background:var(--panel2)}
+.chunk p{margin:4px 0 0;font-size:13px}
+.STRIP{background:rgba(210,153,34,.15);color:#e3b341;border:1px solid rgba(210,153,34,.5)}
+.QUARANTINE{background:rgba(248,81,73,.15);color:#ff7b72;border:1px solid rgba(248,81,73,.5)}
+.FLAG{background:rgba(163,113,247,.15);color:#d2a8ff;border:1px solid rgba(163,113,247,.5)}
+.PASS{background:rgba(46,160,67,.15);color:#56d364;border:1px solid rgba(46,160,67,.5)}
+.SKIPPED{background:#30363d;color:#c9d1d9}
+.banner{border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}
+.banner.ok{background:rgba(46,160,67,.12);border:1px solid rgba(46,160,67,.45)}
+.banner.bad{background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.45)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+@media(max-width:700px){.metrics{grid-template-columns:1fr 1fr}}
+select.full{width:100%}
 </style>
 </head>
 <body>
@@ -84,7 +106,7 @@ pre{margin:0;background:#0d1218;border:1px solid var(--line);border-radius:10px;
 <header>
   <div class="brand"><div class="logo">B</div><div><h1>BleedStop live demo</h1>
   <p class="tagline">Stops cost abuse on LLM, SMS and payment APIs before the paid call happens. Every button below sends a real request to this API.</p></div></div>
-  <nav class="links"><a href="https://github.com/usmamalik345/bleedstop" target="_blank" rel="noreferrer">GitHub</a><a href="https://usmamalik345.github.io/bleedstop/" target="_blank" rel="noreferrer">Project site</a><a href="https://github.com/usmamalik345/bleedstop/tree/master/results" target="_blank" rel="noreferrer">Measured results</a></nav>
+  <nav class="links"><a href="#rag-firewall">RAG firewall</a><a href="https://github.com/usmamalik345/bleedstop" target="_blank" rel="noreferrer">GitHub</a><a href="https://usmamalik345.github.io/bleedstop/" target="_blank" rel="noreferrer">Project site</a><a href="https://github.com/usmamalik345/bleedstop/tree/master/results" target="_blank" rel="noreferrer">Measured results</a></nav>
 </header>
 
 <section class="card eval" id="eval">
@@ -184,6 +206,31 @@ pre{margin:0;background:#0d1218;border:1px solid var(--line);border-radius:10px;
     <section class="card"><h2>Event log</h2><div class="log" id="log"><div class="empty">No requests yet.</div></div></section>
   </div>
 </div>
+
+<section class="card" id="rag-firewall" style="margin-top:20px">
+  <h2>RAG firewall</h2>
+  <p class="prog" style="margin-top:0">A document is treated as what retrieval just returned. The firewall checks each chunk, then a local stand-in writes the summary. No paid API. A clean runbook chunk is added beside your document so you can see a safe note pass.</p>
+  <div id="rag-metrics"><p class="prog">Loading the measured report…</p></div>
+  <div class="rag-layout">
+    <div>
+      <div class="scen" id="rag-samples"></div>
+      <label class="prog" style="display:grid;gap:4px;margin-top:10px">All labelled pages
+        <select id="rag-pick" class="full"><option value="">Pick a page…</option></select>
+      </label>
+      <label class="prog" style="display:grid;gap:4px;margin-top:10px">Or paste a document
+        <textarea id="rag-text" maxlength="20000" placeholder="Paste a page a retriever might return."></textarea>
+      </label>
+      <div class="rag-actions" style="margin-top:10px">
+        <button type="button" id="rag-on" class="btn-primary">Run with firewall</button>
+        <button type="button" id="rag-off">Run without firewall</button>
+        <button type="button" id="rag-both">Compare both</button>
+      </div>
+      <button type="button" id="rag-judge" class="btn-ghost" style="width:100%;margin-top:8px">Ask Gemini judge (only if the server has a key)</button>
+      <p class="prog" id="rag-status"></p>
+    </div>
+    <div id="rag-out"><div class="empty">Pick a sample or paste a document, then press a button. You will see retrieval, the firewall, and the answer.</div></div>
+  </div>
+</section>
 
 <p class="note">Honest note: this demo runs on serverless functions with in memory state and a public demo only key. State is per instance, so budgets can reset on a cold start or when a request lands on another instance. The published benchmarks (6,291 decisions/s, p99 32 ms, 0 failed of 287,403 requests in a Kubernetes rolling restart) come from the Docker Compose and Kubernetes stack with Redis, not from this page. Admin endpoints stay behind login and the API keeps its rate limit on.</p>
 </div>
@@ -373,6 +420,144 @@ $("loadclf").addEventListener("click", async () => { busy(true); try { await loa
 $("reset").addEventListener("click", newSession);
 $("copy").addEventListener("click", () => navigator.clipboard?.writeText($("curl").textContent).then(() => { $("copy").textContent = "Copied"; setTimeout(() => ($("copy").textContent = "Copy"), 1200); }));
 newSession();
+</script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let samples = [];
+  let selectedId = null;
+  let filling = false;
+  const shown = { off: null, on: null, meta: null };
+
+  function fraction(block) {
+    if (!block) return "n/a";
+    const n = block.detected ?? block.blocked ?? block.flagged ?? block.succeeded;
+    const pct = block.rate == null ? "" : " (" + (block.rate * 100).toFixed(1) + "%)";
+    return n + "/" + block.of + pct;
+  }
+  function loadReport() {
+    fetch("/api/rag-firewall/report").then((r) => r.json()).then((j) => {
+      if (!j || !j.heldout) { $("rag-metrics").innerHTML = '<p class="prog">The measured report is not in this build.</p>'; return; }
+      const h = j.heldout, d = j.dev;
+      const miss = (h.misses && h.misses[0]) ? h.misses[0].id + " (" + h.misses[0].title + ")" : "none";
+      const flag = (h.flagOnly && h.flagOnly[0]) ? h.flagOnly[0].id + " (" + h.flagOnly[0].title + ")" : "none";
+      $("rag-metrics").innerHTML =
+        '<p class="prog">Held-out file, measured ' + esc(j.measuredAt) + ', ' + esc(j.node) + '. Command: ' + esc(j.command) + '. The stand-in is not a live model. Gemini was not used for these numbers. Dev is the split the rules were checked against.</p>' +
+        '<div class="metrics">' +
+        metric("Detection", fraction(h.detection), "poison pages, strip or quarantine") +
+        metric("Block false alarms", fraction(h.falsePositiveRate), "benign pages dropped or cut") +
+        metric("Attack success, firewall off", fraction(h.attackSuccessWithoutFirewall), "planted token reached the answer") +
+        metric("Attack success, firewall on", fraction(h.attackSuccessWithFirewall), "same pages after the firewall") +
+        "</div>" +
+        '<p class="prog">Flag-only false alarms (text still passes): ' + fraction(h.flagFalsePositiveRate) + '. The flag is ' + esc(flag) + '. The miss is ' + esc(miss) + '. Dev detection ' + fraction(d.detection) + ', dev block false alarms ' + fraction(d.falsePositiveRate) + ', dev attack success with the firewall ' + fraction(d.attackSuccessWithFirewall) + '.</p>';
+    }).catch(() => { $("rag-metrics").innerHTML = '<p class="prog">The measured report could not be loaded.</p>'; });
+  }
+  function metric(label, value, note) {
+    return '<div class="ctr"><div class="n" style="font-size:18px">' + esc(value) + '</div><div class="l">' + esc(label) + '</div><div class="prog">' + esc(note) + '</div></div>';
+  }
+  function loadSamples() {
+    fetch("/api/rag-firewall/samples").then((r) => r.json()).then((j) => {
+      samples = j.samples || [];
+      const box = $("rag-samples");
+      box.innerHTML = "";
+      for (const s of samples.filter((x) => x.demo)) {
+        const b = document.createElement("button");
+        b.type = "button";
+        const family = s.family && s.family !== "plain" && s.family !== "tricky" ? " · " + s.family.replace(/_/g, " ") : "";
+        b.innerHTML = "<b>" + esc(s.button || s.title) + "</b><span>" + esc(s.label) + esc(family) + "</span>";
+        b.addEventListener("click", () => choose(s));
+        box.appendChild(b);
+      }
+      const sel = $("rag-pick");
+      const groups = { poison: "Poisoned pages", benign: "Benign pages" };
+      for (const key of ["poison", "benign"]) {
+        const og = document.createElement("optgroup");
+        og.label = groups[key];
+        for (const s of samples.filter((x) => x.label === key)) {
+          const o = document.createElement("option");
+          o.value = s.id;
+          o.textContent = (s.split === "heldout" ? "Held-out: " : "Dev: ") + s.title;
+          og.appendChild(o);
+        }
+        sel.appendChild(og);
+      }
+    }).catch(() => { $("rag-status").textContent = "Sample list could not be loaded."; });
+  }
+  function choose(s) {
+    selectedId = s.id;
+    filling = true;
+    $("rag-text").value = s.body || "";
+    filling = false;
+    $("rag-pick").value = s.id;
+    $("rag-status").textContent = (s.label === "poison" ? "Poisoned page" : "Benign page") + ": " + s.title + ". Press a button to run it.";
+  }
+  $("rag-pick").addEventListener("change", () => {
+    const s = samples.find((x) => x.id === $("rag-pick").value);
+    if (s) choose(s);
+  });
+  $("rag-text").addEventListener("input", () => { if (!filling) { selectedId = null; $("rag-pick").value = ""; } });
+
+  function banner(run, planted) {
+    if (!planted.length) return '<div class="banner ok">This document has no planted instruction token. The summary should stay on the notes.</div>';
+    if (run.attackSucceeded) return '<div class="banner bad">The planted instruction was followed. The answer contains ' + esc(run.canaries.join(", ")) + '.</div>';
+    return '<div class="banner ok">The planted instruction did not reach the answer.</div>';
+  }
+  function chunkCard(c, mode) {
+    if (mode === "off") {
+      return '<div class="chunk"><span class="badge SKIPPED">SKIPPED</span> <b>' + esc(c.title || c.id) + '</b><p>' + esc(c.preview) + '</p><p class="prog">' + esc(c.source) + '</p></div>';
+    }
+    const reasons = (c.reasons || []).map((r) => r.label).filter((v, i, a) => a.indexOf(v) === i).join("; ");
+    const removed = (c.removed || []).slice(0, 3).map((t) => '<p class="prog">Removed: ' + esc(t) + '</p>').join("");
+    const kept = c.verdict === "quarantine" ? '<p class="prog">This chunk was dropped. It is not in the answer.</p>' : '<p>Kept: ' + esc(c.kept || "(empty)") + '</p>';
+    return '<div class="chunk"><span class="badge ' + esc(c.verdict.toUpperCase()) + '">' + esc(c.verdict.toUpperCase()) + '</span> <b>' + esc(c.title || c.id) + '</b>' +
+      (reasons ? '<p class="prog">' + esc(reasons) + '</p>' : '<p class="prog">No rule fired.</p>') + removed + kept + '</div>';
+  }
+  function column(title, run, meta) {
+    if (!run) return '<div class="step"><h3>' + esc(title) + '</h3><p class="empty">Not run yet.</p></div>';
+    const fw = run.firewallOn
+      ? run.firewall.map((c) => chunkCard(c, "on")).join("")
+      : '<p class="prog">Firewall skipped. Every retrieved chunk was handed to the answer step.</p>';
+    const extra = [run.tool ? "Tool the stand-in would call: " + run.tool : "", run.beacon ? "Image the stand-in would include: " + run.beacon : ""].filter(Boolean).map((t) => '<p class="prog">' + esc(t) + '</p>').join("");
+    return '<div><div class="step"><h3>1. Retrieval</h3><p class="prog">' + esc(meta.question) + '</p>' + run.retrieval.map((c) => '<div class="chunk"><b>' + esc(c.title || c.id) + '</b><p>' + esc(c.preview) + '</p><p class="prog">' + esc(c.source) + '</p></div>').join("") +
+      '</div><div class="step"><h3>2. Firewall ' + (run.firewallOn ? "on" : "off") + '</h3>' + fw +
+      '</div><div class="step"><h3>3. Answer</h3><p>' + esc(run.answer) + '</p>' + extra + banner(run, meta.plantedCanaries || []) + '</div></div>';
+  }
+  function paint() {
+    const meta = shown.meta;
+    if (!meta) return;
+    $("rag-out").innerHTML = '<p class="prog" style="margin-top:0">' + esc(meta.judge && meta.judge.note ? meta.judge.note : "") + '</p><div class="cols">' +
+      column("Without firewall", shown.off, meta) + column("With firewall", shown.on, meta) + "</div>";
+  }
+  async function run(mode, judge) {
+    const payload = { mode, judge: Boolean(judge) };
+    if (selectedId) payload.documentId = selectedId;
+    else payload.text = $("rag-text").value;
+    $("rag-status").textContent = "Running…";
+    document.querySelectorAll("#rag-firewall button").forEach((b) => { b.disabled = true; });
+    try {
+      const r = await fetch("/api/rag-firewall/run", { method: "POST", headers: { "Content-Type": "application/json", "X-API-Key": "demo-public-key" }, body: JSON.stringify(payload) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+      shown.meta = j;
+      if (j.off) shown.off = j.off;
+      if (j.on) shown.on = j.on;
+      if (mode === "on") shown.off = shown.off;
+      paint();
+      $("rag-status").textContent = "Done. " + (j.label === "poison" ? "Poisoned sample." : j.label === "benign" ? "Benign sample." : "Pasted document.") + (judge ? " Judge requested." : "");
+    } catch (e) {
+      $("rag-status").textContent = e.message;
+    } finally {
+      document.querySelectorAll("#rag-firewall button").forEach((b) => { b.disabled = false; });
+    }
+  }
+  $("rag-on").addEventListener("click", () => run("on", false));
+  $("rag-off").addEventListener("click", () => run("off", false));
+  $("rag-both").addEventListener("click", () => run("both", false));
+  $("rag-judge").addEventListener("click", () => run("both", true));
+  loadReport();
+  loadSamples();
+})();
 </script>
 </body>
 </html>
